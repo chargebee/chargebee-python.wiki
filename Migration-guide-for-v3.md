@@ -3,6 +3,7 @@
 ## What's new?
 
 - **Type Hinting**: Introduced to enhance IDE autocompletion and provide more accurate suggestions during development.
+- **Chargebee Client**: Support for multiple clients has been introduced.
 - **Data Type Support**: Added support for `int`, `float`, `bool`, and `enum` data types.
 - **Enums**: Global and resource-specific enums have been introduced.
 - **Filter Params**: Filter parameters for list type of requests have been introduced.
@@ -11,11 +12,28 @@
 ## Breaking changes
 
 - Python 3.11+ is required
+- A Chargebee client instance must now be created to access API operations. Direct configuration of Chargebee is no longer supported.
 - List-type responses are now accessible via the `list` entry to align with the API contract.
-- Idempotency replayed headers can now be accessed by using `is_idempotency_replayed` (JSON entry inside `response_headers`) instead of a method `is_idempotency_replayed()`.
 - Response from previous API calls must be passed as arguments for `wait_for_export_completion()` and `wait_for_time_travel_completion()`.
 
 ## Code samples
+
+### Configuring Chargebee
+A Chargebee client instance must now be created to access API operations. Direct configuration of Chargebee is no longer supported.
+
+**Before:**
+```python
+import chargebee
+
+chargebee.configure("api_key", "site")
+```
+
+**After:**
+```python
+from chargebee import Chargebee
+
+cb_client = Chargebee(api_key="api_key", site="site")
+```
 
 ### Making a request
 Parameters can now be passed as keyword arguments rather than as an encoded string.
@@ -43,14 +61,12 @@ result = chargebee.Customer.create({
 
 **After:**
 ```python
-import chargebee
-
-response = chargebee.Customer.create(chargebee.Customer.CreateParams(
+response = cb_client.Customer.create(cb_client.Customer.CreateParams(
     first_name="John",
     last_name="Doe",
     email="john@test.com",
     locale="fr-CA",
-    billing_address=chargebee.Customer.BillingAddress(
+    billing_address=cb_client.Customer.BillingAddress(
         first_name="John",
         last_name=" Doe",
         line1="PO Box 9999",
@@ -80,10 +96,8 @@ for entry in entries:
 
 **After:**
 ```python
-import chargebee
-
-response = chargebee.Customer.list(
-    chargebee.Customer.ListParams(
+response = cb_client.Customer.list(
+    cb_client.Customer.ListParams(
         limit=5
     )
 )
@@ -109,11 +123,10 @@ entries = chargebee.Customer.list({
 
 **After:**
 ```python
-import chargebee
 from chargebee import Filters
 
-response = chargebee.Customer.list(
-    chargebee.Customer.ListParams(
+response = cb_client.Customer.list(
+    cb_client.Customer.ListParams(
         id=Filters.StringFilter(
             IN=["BTTwXzUQUst2s1cox", "BTTwXzUQUtkFC1d2Q"]
         ),
@@ -143,10 +156,8 @@ response = chargebee.Customer.create({
 
 **After:**
 ```python
-import chargebee
-
-response = chargebee.Customer.create(
-    chargebee.Customer.CreateParams(
+response = cb_client.Customer.create(
+    cb_client.Customer.CreateParams(
         first_name="John",
         cf_host_url="https://john.com",  # `cf_host_url` is a custom field in Customer object
     )
@@ -172,10 +183,8 @@ subscription = result.subscription  # spurious reference as there won't be any s
 
 **After:**
 ```python
-import chargebee
-
-result = chargebee.Customer.create(
-    chargebee.Customer.CreateParams(
+result = cb_client.Customer.create(
+    cb_client.Customer.CreateParams(
         first_name="John",
         last_name="Doe"
     )
@@ -187,38 +196,20 @@ card = result.card
 
 ---
 
-### Idempotency headers
+### Response headers
 
 **Before:**
 ```python
 import chargebee
 
-result = chargebee.Customer.create({
-    "first_name": "John",
-    "last_name": "Doe",
-    "email": "john@test.com",
-    "locale": "fr-CA"
-},
-    None,
-    {"chargebee-idempotency-key": "<<UUID>>"}  # Replace <<UUID>> with a unique string
-)
-idempotencyReplayedValue = result.is_idempotency_replayed
+result = chargebee.Customer.list()
+response_headers = result.get_response_headers
 ```
 
 **After:**
 ```python
-import chargebee
-
-response = chargebee.Customer.create(chargebee.Customer.CreateParams(
-    first_name="John",
-    last_name="Doe",
-    email="john@test.com",
-    locale="fr-CA"
-),
-    None,
-    {"chargebee-idempotency-key": "<<UUID>>"}  # Replace <<UUID>> with a unique string
-)
-idempotencyReplayedValue = response.response_headers["is_idempotency_replayed"]
+response = cb_client.Customer.list()
+response_headers = response.headers
 ```
 
 ---
@@ -241,17 +232,16 @@ print(chargebee.Export.wait_for_export_completion())
 
 **After:**
 ```python
-import chargebee
 from chargebee import Filters
 
-response = chargebee.Export.customers(
-    chargebee.Export.CustomersParams(
-        customer=chargebee.Export.CustomersCustomerParams(
+response = cb_client.Export.customers(
+    cb_client.Export.CustomersParams(
+        customer=cb_client.Export.CustomersCustomerParams(
             first_name=Filters.StringFilter(IS="John")
         )
     )
 )
-print(chargebee.Export.wait_for_export_completion(response.export))
+print(cb_client.Export.wait_for_export_completion(response.export))
 ```
 
 ---
